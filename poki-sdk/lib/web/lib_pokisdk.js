@@ -33,14 +33,14 @@ var LibPokiSdk = {
             {{{ makeDynCall("vi", "PokiSdk._callback")}}}(msg);
         },
 
-        _rewardedBreakCallback: function(success) {
+        _rewardedBreakCallback: function(callback, success) {
             var msg = success ? PokiSdk.REWARDED_BREAK_SUCCESS : PokiSdk.REWARDED_BREAK_ERROR;
-            {{{ makeDynCall("vi", "PokiSdk._callback")}}}(msg);
+            {{{ makeDynCall("vi", "callback")}}}(msg);
         },
 
-        _rewardedBreakStartedCallback: function() {
+        _rewardedBreakStartedCallback: function(callback) {
             var msg = PokiSdk.REWARDED_BREAK_START;
-            {{{ makeDynCall("vi", "PokiSdk._callback")}}}(msg);
+            {{{ makeDynCall("vi", "callback")}}}(msg);
         },
 
         _shareableURLCallback: function(url) {
@@ -107,12 +107,24 @@ var LibPokiSdk = {
     },
 
     PokiSdkJs_RewardedBreak: function(size, callback) {
-        PokiSdk._callback = callback;
-        let options = {
+        let finished = false;
+        const finish = (success) => {
+            finished = true;
+            PokiSdk._rewardedBreakCallback(callback, success === true);
+        };
+        const options = {
             size: UTF8ToString(size),
-            onStart: PokiSdk._rewardedBreakStartedCallback,
+            onStart: () => {
+                if (!finished) {
+                    PokiSdk._rewardedBreakStartedCallback(callback);
+                }
+            },
+        };
+        try {
+            Promise.resolve(PokiSDK.rewardedBreak(options)).then(finish, () => finish(false));
+        } catch (error) {
+            finish(false);
         }
-        PokiSDK.rewardedBreak(options).then(PokiSdk._rewardedBreakCallback);
     },
 
     PokiSdkJs_GameplayStart: function() {
